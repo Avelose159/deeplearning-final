@@ -1,3 +1,10 @@
+"""8장씩 기울기를 누적해 32장 배치 학습을 재현하는 실험 (A·B·C + 4장 조건).
+
+실행:
+    python gradaccum.py            # A·B·C 5에포크 + 4장 실험
+    python gradaccum.py --only4    # 4장 실험만 (첫 32장)
+    python gradaccum.py --only4 --wrong   # 손실 나누기를 일부러 뺀 경우
+"""
 import argparse
 import copy
 
@@ -32,7 +39,10 @@ def make_model():
 
 
 def train(init_state, x, y, micro, accum_n, epochs, divide=True):
+    """micro장씩 읽고 accum_n묶음마다 한 번 갱신한다.
 
+    반환: (모델, 첫 32장 처리 직후의 첫 층 W, optimizer.step() 실행 횟수)
+    """
     model = make_model()
     model.load_state_dict(copy.deepcopy(init_state))  
     loss_fn = nn.CrossEntropyLoss()                   
@@ -108,7 +118,7 @@ def main():
         print()
         
     _, w_a32, _ = train(init_state, first_x, first_y, micro=32, accum_n=1, epochs=1)
-    _, w_4, steps = train(init_state, first_x, first_y, micro=8, accum_n=4,
+    _, w_4, steps = train(init_state, first_x, first_y, micro=4, accum_n=8,
                           epochs=1, divide=not args.wrong)
     label = "손실 나누기 없음" if args.wrong else "손실 / 8"
     print(f"[4장 x 8묶음, {label}] 갱신 횟수: {steps}, "
