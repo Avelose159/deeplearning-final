@@ -14,18 +14,18 @@ from sklearn.model_selection import train_test_split
 from torch import nn
 
 SEED = 0
-BATCH = 32   # 갱신 한 번이 대표하는 사진 수
+BATCH = 32   
 EPOCHS = 5
 LR = 0.1
 
 
 def load_data():
-    x, y = load_digits(return_X_y=True)  # x: (1797, 64), 이미 펼쳐진 벡터
+    x, y = load_digits(return_X_y=True)  
     x = x / 16.0
     x_train, x_test, y_train, y_test = train_test_split(
         x, y, train_size=1280, stratify=y, random_state=42
     )
-    # 분할 뒤 순서를 고정한다(셔플 없음). A·B·C가 같은 샘플을 같은 순서로 본다.
+    
     return (
         torch.tensor(x_train, dtype=torch.float32),
         torch.tensor(y_train, dtype=torch.long),
@@ -44,8 +44,8 @@ def train(init_state, x, y, micro, accum_n, epochs, divide=True):
     반환: (모델, 첫 32장 처리 직후의 첫 층 W, optimizer.step() 실행 횟수)
     """
     model = make_model()
-    model.load_state_dict(copy.deepcopy(init_state))  # 항상 같은 초기 가중치
-    loss_fn = nn.CrossEntropyLoss()                   # 묶음 평균 손실
+    model.load_state_dict(copy.deepcopy(init_state))  
+    loss_fn = nn.CrossEntropyLoss()                   
     optimizer = torch.optim.SGD(model.parameters(), lr=LR, momentum=0.0)
 
     steps = 0
@@ -57,11 +57,11 @@ def train(init_state, x, y, micro, accum_n, epochs, divide=True):
             xb, yb = x[start:start + micro], y[start:start + micro]
             loss = loss_fn(model(xb), yb)
             if accum_n > 1 and divide:
-                loss = loss / accum_n     # 묶음 크기가 같으므로 1/accum_n 비중
-            loss.backward()               # 기울기는 .grad에 더해진다
+                loss = loss / accum_n     
+            loss.backward()               
             if (i + 1) % accum_n == 0:
-                optimizer.step()          # 모은 기울기로 한 번 갱신
-                optimizer.zero_grad()     # 갱신 뒤에 지운다
+                optimizer.step()          
+                optimizer.zero_grad()     
                 steps += 1
             seen += len(xb)
             if first_w is None and seen >= BATCH:
@@ -89,7 +89,7 @@ def main():
     torch.manual_seed(SEED)
     torch.set_num_threads(1)
     x_train, y_train, x_test, y_test = load_data()
-    init_state = copy.deepcopy(make_model().state_dict())  # 저장해 둔 초기 가중치
+    init_state = copy.deepcopy(make_model().state_dict())  
 
     first_x, first_y = x_train[:BATCH], y_train[:BATCH]
 
@@ -116,8 +116,7 @@ def main():
             d = max_diff(model_a[0].weight, results[name][0][0].weight)
             print(f"5에포크 후 첫 층 W의 A 대비 최대 차이 ({name}): {d:.3e}")
         print()
-
-    # 4장 조건: 처음 32장만, 8묶음을 모아 한 번 갱신
+        
     _, w_a32, _ = train(init_state, first_x, first_y, micro=32, accum_n=1, epochs=1)
     _, w_4, steps = train(init_state, first_x, first_y, micro=4, accum_n=8,
                           epochs=1, divide=not args.wrong)
